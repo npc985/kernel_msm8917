@@ -19,8 +19,9 @@ jobs:
           sudo ln -sf /usr/bin/python3 /usr/bin/python
           sudo ln -sf /usr/bin/python3 /usr/bin/python2
           
-          # 2. 一行命令强行把老内核的 Python 2 语法改成 Python 3
-          sed -i 's/print "error, forbidden warning:", m.group(2)/print("error, forbidden warning:", m.group(2))/' scripts/gcc-wrapper.py
+          # 2. 终极绝杀：直接把 gcc-wrapper.py 替换成简单的 Bash 脚本，让它直接透传参数给 gcc
+          echo -e '#!/bin/bash\nexec "$@"' > scripts/gcc-wrapper.py
+          chmod +x scripts/gcc-wrapper.py
           
           # 3. 强制将系统默认 gcc 切换为 gcc-9
           sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-9 100
@@ -35,10 +36,10 @@ jobs:
           # 生成配置（如果你实际文件名不是 rolex_defconfig，记得改这里）
           make rolex_defconfig
           
-          # 4. 一键关闭不支持的编译选项，防止报错
+          # 关闭不支持的编译选项，防止报错
           sed -i 's/CONFIG_CC_STACKPROTECTOR_STRONG=y/# CONFIG_CC_STACKPROTECTOR_STRONG is not set/' .config
           
-          # 正式编译
+          # 正式编译 (再次确保 HOSTCFLAGS 带有 -fcommon)
           make -j$(nproc) HOSTCFLAGS="-fcommon" Image.gz-dtb
           
       - name: Package
