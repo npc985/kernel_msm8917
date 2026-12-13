@@ -1,0 +1,29 @@
+name: Build Kernel
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-20.04
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+      - name: Build Kernel
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex libssl-dev zip python3 cpio gcc-aarch64-linux-gnu
+          export ARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          make rolex_defconfig
+          make -j$(nproc) Image.gz-dtb
+      - name: Package
+        run: |
+          git clone https://github.com/osm0sis/AnyKernel3.git -b master anykernel
+          rm -rf anykernel/.git
+          cp arch/arm64/boot/Image.gz-dtb anykernel/
+          cd anykernel
+          zip -r ../Droidspaces_Kernel.zip *
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kernel-Zip
+          path: Droidspaces_Kernel.zip
