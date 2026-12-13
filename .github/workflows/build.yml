@@ -3,18 +3,27 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: ubuntu-20.04
+    runs-on: ubuntu-22.04 # 换成 22.04，不用排队
     steps:
       - name: Checkout Source
         uses: actions/checkout@v4
-      - name: Build Kernel
+        
+      - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential bc bison flex libssl-dev zip python3 cpio gcc-aarch64-linux-gnu
+          sudo apt-get install -y build-essential bc bison flex libssl-dev zip python3 cpio gcc-9-aarch64-linux-gnu
+          
+      - name: Build Kernel
+        run: |
           export ARCH=arm64
-          export CROSS_COMPILE=aarch64-linux-gnu-
+          # 强制指定 gcc-9 编译，防止 3.18 内核报错
+          export CROSS_COMPILE=aarch64-linux-gnu- 
+          export CC=aarch64-linux-gnu-gcc-9 
+          
+          # ⚠️ 注意：这里的 rolex_defconfig 务必改成你实际修改的文件名！
           make rolex_defconfig
           make -j$(nproc) Image.gz-dtb
+          
       - name: Package
         run: |
           git clone https://github.com/osm0sis/AnyKernel3.git -b master anykernel
@@ -22,6 +31,7 @@ jobs:
           cp arch/arm64/boot/Image.gz-dtb anykernel/
           cd anykernel
           zip -r ../Droidspaces_Kernel.zip *
+          
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
