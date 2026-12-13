@@ -11,15 +11,18 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          # 增加 libelf-dev 等老内核必备库，安装 gcc-9
           sudo apt-get install -y build-essential bc bison flex libssl-dev zip python3 cpio libelf-dev gcc-9 g++-9 gcc-9-aarch64-linux-gnu
           
-      - name: Fix Python and Host Compiler Issue
+      - name: Setup Env & Fix Old Scripts
         run: |
-          # 暴力修复 python2 缺失的问题
+          # 1. 修复 python2 缺失
           sudo ln -sf /usr/bin/python3 /usr/bin/python
           sudo ln -sf /usr/bin/python3 /usr/bin/python2
-          # 强制将系统默认 gcc 切换为 gcc-9（防止编译 host 工具时新版 gcc 报错）
+          
+          # 2. 一行命令强行把老内核的 Python 2 语法改成 Python 3
+          sed -i 's/print "error, forbidden warning:", m.group(2)/print("error, forbidden warning:", m.group(2))/' scripts/gcc-wrapper.py
+          
+          # 3. 强制将系统默认 gcc 切换为 gcc-9
           sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-9 100
           sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-9 100
           
@@ -29,8 +32,13 @@ jobs:
           export CROSS_COMPILE=aarch64-linux-gnu-
           export CC=aarch64-linux-gnu-gcc-9 
           
+          # 生成配置（如果你实际文件名不是 rolex_defconfig，记得改这里）
           make rolex_defconfig
-          # 核心修复：加上 HOSTCFLAGS="-fcommon" 解决设备树报错
+          
+          # 4. 一键关闭不支持的编译选项，防止报错
+          sed -i 's/CONFIG_CC_STACKPROTECTOR_STRONG=y/# CONFIG_CC_STACKPROTECTOR_STRONG is not set/' .config
+          
+          # 正式编译
           make -j$(nproc) HOSTCFLAGS="-fcommon" Image.gz-dtb
           
       - name: Package
