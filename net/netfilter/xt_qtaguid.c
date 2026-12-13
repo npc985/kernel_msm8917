@@ -1120,7 +1120,7 @@ data_counters_update(struct data_counters *dc, int set,
  */
 static void iface_stat_update(struct net_device *net_dev, bool stash_only)
 {
-	struct rtnl_link_stats64 *stats;
+	struct rtnl_link_stats64 dev_stats, *stats;
 	struct iface_stat *entry;
 
 	stats = dev_get_stats(net_dev, &dev_stats);
