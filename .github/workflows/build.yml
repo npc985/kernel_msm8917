@@ -1,0 +1,60 @@
+name: Build Kernel
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+        
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc bison flex libssl-dev zip python3 cpio libelf-dev gcc-9 g++-9 gcc-9-aarch64-linux-gnu
+          
+      - name: Setup Env & Fix Old Scripts
+        run: |
+          # 1. 修复 python 兼容性
+          sudo ln -sf /usr/bin/python3 /usr/bin/python
+          sudo ln -sf /usr/bin/python3 /usr/bin/python2
+          
+          # 2. 干掉报错的 gcc-wrapper 脚本，让它直接透传
+          echo -e '#!/bin/bash\nexec "$@"' > scripts/gcc-wrapper.py
+          chmod +x scripts/gcc-wrapper.py
+          
+          # 3. 强制默认编译器为 gcc-9
+          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-9 100
+          sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-9 100
+          
+          # 4. 【本次核心修复】建立软链接，让系统认识 aarch64-linux-gnu-gcc
+          sudo ln -sf /usr/bin/aarch64-linux-gnu-gcc-9 /usr/bin/aarch64-linux-gnu-gcc
+          
+      - name: Build Kernel
+        run: |
+          export ARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          # 这里我们直接用系统默认的，因为上面已经链接好了
+          export CC=aarch64-linux-gnu-gcc
+          
+          make rolex_defconfig
+          
+          # 关闭不支持的编译选项
+          sed -i 's/CONFIG_CC_STACKPROTECTOR_STRONG=y/# CONFIG_CC_STACKPROTECTOR_STRONG is not set/' .config
+          
+          # 正式编译
+          make -j$(nproc) HOSTCFLAGS="-fcommon" Image.gz-dtb
+          
+      - name: Package
+        run: |
+          git clone https://github.com/osm0sis/AnyKernel3.git -b master anykernel
+          rm -rf anykernel/.git
+          cp arch/arm64/boot/Image.gz-dtb anykernel/
+          cd anykernel
+          zip -r ../Droidspaces_Kernel.zip *
+          
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kernel-Zip
+          path: Droidspaces_Kernel.zip
