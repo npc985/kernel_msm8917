@@ -30,8 +30,10 @@ jobs:
           
           # 4. 修复高通老相机驱动头文件找不到的坑
           find . -name "msm_isp.h" -exec cp {} include/trace/events/ \;
-          # 把 sensor/io 里的所有头文件，全部复制到 sensor 目录下，一劳永逸！
           find . -path "*camera_v2/sensor/io/*.h" -exec cp {} drivers/media/platform/msm/camera_v2/sensor/ \;
+          
+          # 5. 【本次新增】修复高通网络驱动 rndis_ipa_trace 路径错误
+          find drivers/net/ethernet/msm -name "*_trace.h" -exec sed -i 's|#define TRACE_INCLUDE_PATH \.|#define TRACE_INCLUDE_PATH ../../drivers/net/ethernet/msm|g' {} \;
           
       - name: Build Kernel
         run: |
