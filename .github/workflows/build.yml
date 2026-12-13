@@ -28,9 +28,10 @@ jobs:
           sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-9 100
           sudo ln -sf /usr/bin/aarch64-linux-gnu-gcc-9 /usr/bin/aarch64-linux-gnu-gcc
           
-          # 4. 【本次新增】修复高通老相机驱动头文件找不到的坑
-          # 在源码里找到 msm_isp.h 并复制到 trace 目录下
+          # 4. 修复高通老相机驱动头文件找不到的坑
           find . -name "msm_isp.h" -exec cp {} include/trace/events/ \;
+          # 把 sensor/io 里的所有头文件，全部复制到 sensor 目录下，一劳永逸！
+          find . -path "*camera_v2/sensor/io/*.h" -exec cp {} drivers/media/platform/msm/camera_v2/sensor/ \;
           
       - name: Build Kernel
         run: |
@@ -41,6 +42,7 @@ jobs:
           make rolex_defconfig
           sed -i 's/CONFIG_CC_STACKPROTECTOR_STRONG=y/# CONFIG_CC_STACKPROTECTOR_STRONG is not set/' .config
           
+          # 编译
           make -j$(nproc) HOSTCFLAGS="-fcommon" Image.gz-dtb
           
       - name: Package
