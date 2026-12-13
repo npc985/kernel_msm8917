@@ -19,30 +19,28 @@ jobs:
           sudo ln -sf /usr/bin/python3 /usr/bin/python
           sudo ln -sf /usr/bin/python3 /usr/bin/python2
           
-          # 2. 干掉报错的 gcc-wrapper 脚本，让它直接透传
+          # 2. 干掉报错的 gcc-wrapper 脚本
           echo -e '#!/bin/bash\nexec "$@"' > scripts/gcc-wrapper.py
           chmod +x scripts/gcc-wrapper.py
           
           # 3. 强制默认编译器为 gcc-9
           sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-9 100
           sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-9 100
-          
-          # 4. 【本次核心修复】建立软链接，让系统认识 aarch64-linux-gnu-gcc
           sudo ln -sf /usr/bin/aarch64-linux-gnu-gcc-9 /usr/bin/aarch64-linux-gnu-gcc
+          
+          # 4. 【本次新增】修复高通老相机驱动头文件找不到的坑
+          # 在源码里找到 msm_isp.h 并复制到 trace 目录下
+          find . -name "msm_isp.h" -exec cp {} include/trace/events/ \;
           
       - name: Build Kernel
         run: |
           export ARCH=arm64
           export CROSS_COMPILE=aarch64-linux-gnu-
-          # 这里我们直接用系统默认的，因为上面已经链接好了
           export CC=aarch64-linux-gnu-gcc
           
           make rolex_defconfig
-          
-          # 关闭不支持的编译选项
           sed -i 's/CONFIG_CC_STACKPROTECTOR_STRONG=y/# CONFIG_CC_STACKPROTECTOR_STRONG is not set/' .config
           
-          # 正式编译
           make -j$(nproc) HOSTCFLAGS="-fcommon" Image.gz-dtb
           
       - name: Package
