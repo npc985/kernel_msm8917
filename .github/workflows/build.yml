@@ -17,8 +17,8 @@ jobs:
       - name: Fix Python and Host Compiler Issue
         run: |
           # 暴力修复 python2 缺失的问题
-          sudo ln -s /usr/bin/python3 /usr/bin/python
-          sudo ln -s /usr/bin/python3 /usr/bin/python2
+          sudo ln -sf /usr/bin/python3 /usr/bin/python
+          sudo ln -sf /usr/bin/python3 /usr/bin/python2
           # 强制将系统默认 gcc 切换为 gcc-9（防止编译 host 工具时新版 gcc 报错）
           sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-9 100
           sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-9 100
