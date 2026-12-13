@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: ubuntu-22.04 # 换成 22.04，不用排队
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout Source
         uses: actions/checkout@v4
@@ -11,18 +11,27 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential bc bison flex libssl-dev zip python3 cpio gcc-9-aarch64-linux-gnu
+          # 增加 libelf-dev 等老内核必备库，安装 gcc-9
+          sudo apt-get install -y build-essential bc bison flex libssl-dev zip python3 cpio libelf-dev gcc-9 g++-9 gcc-9-aarch64-linux-gnu
+          
+      - name: Fix Python and Host Compiler Issue
+        run: |
+          # 暴力修复 python2 缺失的问题
+          sudo ln -s /usr/bin/python3 /usr/bin/python
+          sudo ln -s /usr/bin/python3 /usr/bin/python2
+          # 强制将系统默认 gcc 切换为 gcc-9（防止编译 host 工具时新版 gcc 报错）
+          sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-9 100
+          sudo update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-9 100
           
       - name: Build Kernel
         run: |
           export ARCH=arm64
-          # 强制指定 gcc-9 编译，防止 3.18 内核报错
-          export CROSS_COMPILE=aarch64-linux-gnu- 
+          export CROSS_COMPILE=aarch64-linux-gnu-
           export CC=aarch64-linux-gnu-gcc-9 
           
-          # ⚠️ 注意：这里的 rolex_defconfig 务必改成你实际修改的文件名！
           make rolex_defconfig
-          make -j$(nproc) Image.gz-dtb
+          # 核心修复：加上 HOSTCFLAGS="-fcommon" 解决设备树报错
+          make -j$(nproc) HOSTCFLAGS="-fcommon" Image.gz-dtb
           
       - name: Package
         run: |
